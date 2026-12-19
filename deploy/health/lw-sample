@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+import json, os, shutil, time
+from pathlib import Path
+now = int(time.time())
+mem = {s.split(':')[0]: int(s.split()[1]) for s in Path('/proc/meminfo').read_text().splitlines()}
+disk = shutil.disk_usage('/')
+cpu = list(map(int, Path('/proc/stat').read_text().splitlines()[0].split()[1:9]))
+state = Path('/run/lw-sample.state')
+prev, total, idle = map(int, state.read_text().split()) if state.exists() else (now-60,0,0)
+usage = round(100*(1-(cpu[3]-idle)/max(1,sum(cpu)-total)),1) if total else None
+counts = {}
+durations = {}
+for name in ['lw.log.1','lw.log']:
+    path = Path('/var/log/nginx') / name
+    if not path.exists() or path.stat().st_mtime < prev: continue
+    with path.open() as f:
+        for line in f:
+            cols = line.split()
+            if len(cols)<5 or not prev <= float(cols[0]) < now: continue
+            _, group, status, seconds = cols[:4]
+            key = group+'_'+status
+            counts[key] = counts.get(key,0)+1
+            durations.setdefault(group,[]).append(round(float(seconds)*1000))
+print(json.dumps(dict(utc=now, window_s=now-prev, cpu_pct=usage, load=os.getloadavg()[0],
+    available_mb=mem['MemAvailable']//1024, disk_free_mb=disk.free//1048576,
+    http=counts, errors5xx=sum(n for k,n in counts.items() if k.split('_')[-1].startswith('5')),
+    p95_ms={k:sorted(v)[(95*len(v)-1)//100] for k,v in durations.items()})),flush=True)
+state.write_text(f'{now} {sum(cpu)} {cpu[3]}')

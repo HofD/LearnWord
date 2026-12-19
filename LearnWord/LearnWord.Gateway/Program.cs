@@ -36,6 +36,9 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+app.UseRequestTiming(RequestTiming.GatewayRoutes(
+    app.Configuration.GetSection("Routes").GetChildren()
+        .Select(section => section["UpstreamPathTemplate"]).OfType<string>()));
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
@@ -47,7 +50,7 @@ app.UseCors(x => x
         .AllowAnyHeader()
         .AllowCredentials());
 
-app.MapHealthChecks("/health");
+app.UseHealthChecks("/health");
 
 app.UseOcelot().Wait();
 

@@ -23,4 +23,7 @@
     <ProjectReference Include="..\LearnWord.BL\LearnWord.BL.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../RequestTiming.cs" Link="RequestTiming.cs" />
+  </ItemGroup>
 </Project>

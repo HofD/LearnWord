@@ -16,17 +16,20 @@ namespace IdentityService.WebApi.Controllers
         private readonly EmailService emailService;
         private readonly ILogger<AccountController> logger;
         private readonly IConfiguration configuration;
+        private readonly RegistrationLimiter registrationLimiter;
 
         public AccountController(
             UserManager<LwIdentityUser> userManager,
             EmailService emailService,
             ILogger<AccountController> logger,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            RegistrationLimiter registrationLimiter)
         {
             this.userManager = userManager;
             this.emailService = emailService;
             this.logger = logger;
             this.configuration = configuration;
+            this.registrationLimiter = registrationLimiter;
         }
 
         [HttpPost("register")]
@@ -37,10 +40,13 @@ namespace IdentityService.WebApi.Controllers
                 return BadRequest(ModelState.ToString());
             }
 
-            if (await userManager.FindByEmailAsync(request.Email) != null)
+            if (!registrationLimiter.TryAcquire(request.Email))
+                return StatusCode(StatusCodes.Status429TooManyRequests);
+
+            var existingUser = await userManager.FindByEmailAsync(request.Email);
+            if (existingUser != null)
             {
-                var existingUser = await userManager.FindByEmailAsync(request.Email);
-                if (existingUser != null && !await userManager.IsEmailConfirmedAsync(existingUser))
+                if (!await userManager.IsEmailConfirmedAsync(existingUser))
                 {
                     await SendConfirmationEmailAsync(existingUser, request.Email);
                 }
@@ -61,14 +67,14 @@ namespace IdentityService.WebApi.Controllers
                 }
                 catch (Exception ex)
                 {
-                    logger.LogError(ex.ToString(), user.Email);
+                    logger.LogError("Confirmation email delivery failed ({ExceptionType})", ex.GetType().Name);
                     return Ok();
                 }
 
                 return Ok();
             }
 
-            logger.LogError("Failed to register {Email}: {Errors}", user.Email, string.Join("; ", result.Errors.Select(x => $"{x.Code}: {x.Description}")));
+            logger.LogInformation("Registration rejected ({ErrorCodes})", string.Join(",", result.Errors.Select(x => x.Code)));
             return BadRequest(result.Errors);
         }
 
@@ -79,6 +85,9 @@ namespace IdentityService.WebApi.Controllers
             {
                 return BadRequest(ModelState.ToString());
             }
+
+            if (!registrationLimiter.TryAcquire(sendConfirmationRequest.Email))
+                return StatusCode(StatusCodes.Status429TooManyRequests);
 
             var user = await userManager.FindByEmailAsync(sendConfirmationRequest.Email);
 
@@ -102,6 +111,7 @@ namespace IdentityService.WebApi.Controllers
 
             await emailService.SendRegistrationEmailAsync(sendConfirmationRequest.Email, "Confirm your account",
                 $"Please confirm your email by following this <a href='{callbackUrl}'>link</a>");
+            logger.LogInformation("SMTP accepted Kind=confirmation");
             
             return Ok();
         }
@@ -126,7 +136,7 @@ namespace IdentityService.WebApi.Controllers
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to send password reset email to {Email}", request.Email);
+                logger.LogError("Password reset email delivery failed ({ExceptionType})", ex.GetType().Name);
             }
 
             return Ok();
@@ -158,7 +168,7 @@ namespace IdentityService.WebApi.Controllers
         [HttpGet("confirm")]
         public async Task<IActionResult> ConfirmEmail(string userId, string code)
         {
-            if (userId == null || code == null)
+            if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(code))
             {
                 return BadRequest();
             }
@@ -173,8 +183,12 @@ namespace IdentityService.WebApi.Controllers
 
             if (result.Succeeded)
                 return Ok();
-            else
-                return StatusCode(StatusCodes.Status500InternalServerError, result.Errors);
+
+            if (result.Errors.Any() && result.Errors.All(error => error.Code == nameof(IdentityErrorDescriber.InvalidToken)))
+                return BadRequest(result.Errors);
+
+            logger.LogError("Email confirmation failed ({ErrorCodes})", string.Join(",", result.Errors.Select(x => x.Code)));
+            return StatusCode(StatusCodes.Status500InternalServerError);
         }
 
         private async Task SendConfirmationEmailAsync(LwIdentityUser user, string email)
@@ -189,6 +203,7 @@ namespace IdentityService.WebApi.Controllers
 
             await emailService.SendRegistrationEmailAsync(email, "Confirm your account",
                 $"Please confirm your email by following this <a href='{callbackUrl}'>link</a>");
+            logger.LogInformation("SMTP accepted Kind=confirmation");
         }
 
         private async Task SendPasswordResetEmailAsync(LwIdentityUser user, string email)
@@ -203,6 +218,7 @@ namespace IdentityService.WebApi.Controllers
 
             await emailService.SendRegistrationEmailAsync(email, "Reset your password",
                 $"Reset your password by following this <a href='{callbackUrl}'>link</a>");
+            logger.LogInformation("SMTP accepted Kind=reset");
         }
 
         private string GetEmailConfirmationBaseUrl()

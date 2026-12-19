@@ -17,6 +17,28 @@ namespace IdentityService.WebApi.Tests;
 public class AccountControllerTests
 {
     [Fact]
+    public async Task RegistrationAndResend_ShareRecipientLimitBeforeLookup()
+    {
+        await using var smtp = await TestSmtpServer.Start();
+        var controller = CreateController(new FakeUserManager(), smtp);
+        for (var i = 0; i < 6; i++)
+        {
+            Assert.IsType<NotFoundObjectResult>(await controller.SendEmailConformation(
+                new SendConfirmationRequest { Email = "unknown@example.com" }));
+        }
+
+        var rejected = await controller.Register(new UserRegisterRequest
+        {
+            Email = "UNKNOWN@example.com",
+            Password = "Password1!"
+        });
+        Assert.Equal(429, Assert.IsType<StatusCodeResult>(rejected).StatusCode);
+        Assert.IsType<NotFoundObjectResult>(await controller.SendEmailConformation(
+            new SendConfirmationRequest { Email = "other@example.com" }));
+        Assert.Empty(smtp.Messages);
+    }
+
+    [Fact]
     public async Task Register_NewUser_ReturnsOkCreatesUserAndSendsConfirmation()
     {
         await using var smtp = await TestSmtpServer.Start();
@@ -158,6 +180,8 @@ public class AccountControllerTests
     [Theory]
     [InlineData(null, "code")]
     [InlineData("user-1", null)]
+    [InlineData("user-1", " ")]
+    [InlineData("", "code")]
     public async Task ConfirmEmail_MissingUserIdOrCode_ReturnsBadRequest(string? userId, string? code)
     {
         await using var smtp = await TestSmtpServer.Start();
@@ -197,10 +221,25 @@ public class AccountControllerTests
 
         Assert.IsType<OkResult>(response);
         Assert.True(user.EmailConfirmed);
+        Assert.IsType<OkResult>(await controller.ConfirmEmail("known-user", "valid-code"));
+        Assert.IsType<BadRequestObjectResult>(await controller.ConfirmEmail("known-user", "invalid-code"));
     }
 
     [Fact]
-    public async Task ConfirmEmail_InvalidToken_ReturnsInternalServerErrorWithErrors()
+    public async Task ConfirmEmail_UnexpectedFailure_ReturnsInternalServerError()
+    {
+        await using var smtp = await TestSmtpServer.Start();
+        var userManager = new FakeUserManager();
+        userManager.AddUser(new LwIdentityUser("known@example.com") { Id = "known-user", Email = "known@example.com" });
+        var controller = CreateController(userManager, smtp);
+
+        var response = await controller.ConfirmEmail("known-user", "store-error");
+
+        Assert.Equal(500, Assert.IsType<StatusCodeResult>(response).StatusCode);
+    }
+
+    [Fact]
+    public async Task ConfirmEmail_InvalidToken_ReturnsBadRequestWithErrors()
     {
         await using var smtp = await TestSmtpServer.Start();
         var userManager = new FakeUserManager();
@@ -213,8 +252,7 @@ public class AccountControllerTests
 
         var response = await controller.ConfirmEmail("known-user", "invalid-code");
 
-        var objectResult = Assert.IsType<ObjectResult>(response);
-        Assert.Equal(500, objectResult.StatusCode);
+        var objectResult = Assert.IsType<BadRequestObjectResult>(response);
         var errors = Assert.IsAssignableFrom<IEnumerable<IdentityError>>(objectResult.Value);
         Assert.Contains(errors, x => x.Code == "InvalidToken");
     }
@@ -356,7 +394,8 @@ public class AccountControllerTests
             userManager,
             new EmailService(configuration),
             NullLogger<AccountController>.Instance,
-            configuration);
+            configuration,
+            new RegistrationLimiter());
     }
 
     private sealed class FakeUserManager : UserManager<LwIdentityUser>
@@ -426,6 +465,9 @@ public class AccountControllerTests
 
         public override Task<IdentityResult> ConfirmEmailAsync(LwIdentityUser user, string token)
         {
+            if (token == "store-error")
+                return Task.FromResult(IdentityResult.Failed(new IdentityError { Code = "DefaultError" }));
+
             if (token != "valid-code")
             {
                 return Task.FromResult(IdentityResult.Failed(new IdentityError { Code = "InvalidToken", Description = "Invalid token." }));

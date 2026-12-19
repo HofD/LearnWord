@@ -71,6 +71,7 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddScoped<JwtHandler>();
 builder.Services.AddTransient<JwtUtils>();
+builder.Services.AddSingleton<IdentityService.WebApi.Controllers.RegistrationLimiter>();
 builder.Services.AddScoped<EmailService>();
 builder.Services.AddTransient<RefreshTokenService>();
 

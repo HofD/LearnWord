@@ -8,6 +8,24 @@ namespace LearnWord.Api.E2E.Tests;
 
 public class GatewayAuthBoundaryTests
 {
+    private sealed class GatewayFactAttribute : FactAttribute
+    {
+        public GatewayFactAttribute()
+        {
+            if (!string.Equals(Environment.GetEnvironmentVariable("LEARNWORD_E2E"), "true", StringComparison.OrdinalIgnoreCase))
+                Skip = "Run the local gateway with LEARNWORD_E2E=true.";
+        }
+    }
+
+    [GatewayFact]
+    public async Task HealthCheck_IsHandledBeforeOcelot()
+    {
+        using var client = new HttpClient();
+        var gateway = Environment.GetEnvironmentVariable("LEARNWORD_GATEWAY_URL") ?? "http://localhost:5100";
+        using var response = await client.GetAsync(new Uri(new Uri(gateway), "/health"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Theory]
     [E2EProtectedRouteData]
     public async Task ProtectedGatewayRoutes_WithoutBearerToken_ReturnUnauthorized(HttpRequestMessage request)

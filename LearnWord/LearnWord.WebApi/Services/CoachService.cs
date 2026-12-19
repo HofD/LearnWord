@@ -55,10 +55,21 @@ public class CoachService
         }
         var generation = analysis.Generation;
         var elapsed = Stopwatch.StartNew();
+        var phase = "BuildContext";
+        long phaseStart = 0;
+        void FinishPhase(string next)
+        {
+            var end = elapsed.ElapsedMilliseconds;
+            logger.LogInformation("Coach phase AnalysisId={AnalysisId} Generation={Generation} Phase={Phase} DurationMs={DurationMs} TraceId={TraceId}",
+                analysis.Id, generation, phase, end - phaseStart, Activity.Current?.TraceId.ToString());
+            phaseStart = end;
+            phase = next;
+        }
         CoachDiagnosticsDto? diagnostic = null;
         try
         {
             var built = await contextBuilder.BuildWithDiagnostics(sessionId, analysis.Language);
+            FinishPhase("PrepareDiagnostics");
             var context = built.Context;
             var inputCharacters = JsonSerializer.Serialize(context, CoachOutputValidator.Json).Length;
             diagnostic = new CoachDiagnosticsDto { SessionId = sessionId, AnalysisId = analysis.Id, Mode = "CapturedAtAnalysis", CapturedAt = Now(),
@@ -75,13 +86,16 @@ public class CoachService
                 diagnostic.ProviderCalled = true;
                 if (!await CaptureDiagnostic(analysis.Id, generation, diagnostic)) return await Analysis(sessionId);
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+                FinishPhase("Provider");
                 var response = await provider.AnalyzeWithDiagnostics(context, timeout.Token).WaitAsync(timeout.Token);
+                FinishPhase("ValidateOutput");
                 var output = response.Content;
                 diagnostic.ProviderResponse = response.ProviderResponse;
                 diagnostic.OutputFormat = OutputFormat(output);
                 diagnostic.OutputCharacters = output?.Length;
                 result = CoachOutputValidator.ParseAndValidate(output!, context);
             }
+            FinishPhase("Revalidate");
             db.ChangeTracker.Clear();
             await using var save = await db.Database.BeginTransactionAsync();
             await Lock("CoachAnalyses", analysis.Id);
@@ -95,6 +109,7 @@ public class CoachService
                 if (!await db.Cards.AnyAsync(card => card.Id == c.CardId && card.LearningRevision == c.LearningRevision && card.Collection.DeletedAt == null))
                     throw CoachFailure.WithDetails(new UpstreamServiceException("Coach context changed during analysis.", "coach_context_stale"), new("ContextRevalidation"));
             }
+            FinishPhase("Persist");
             current.Decision = result.Decision; current.Summary = result.Summary;
             // Keep validated grounding internally; public DTO intentionally removes attempt identifiers.
             current.ObservationsJson = JsonSerializer.Serialize(result.Observations, CoachOutputValidator.Json);
@@ -109,11 +124,13 @@ public class CoachService
             diagnostic.DurationMs = elapsed.ElapsedMilliseconds;
             current.DiagnosticJson = SerializeDiagnostic(diagnostic);
             await db.SaveChangesAsync(); await save.CommitAsync();
+            FinishPhase("MapResponse");
             LogDiagnostic(diagnostic);
             return await MapAnalysis(current);
         }
         catch (Exception ex) when (ex is UpstreamServiceException or HttpRequestException or OperationCanceledException)
         {
+            FinishPhase("FailureHandling");
             var code = ex is UpstreamServiceException api ? api.ErrorCode : "ai_provider_unavailable";
             // Never log untrusted output, card content, auth headers or provider error bodies.
             var details = CoachFailure.Details(ex) ?? (ex is OperationCanceledException ? new CoachFailureDetails("AnalysisTimeout") : ex is HttpRequestException ? new CoachFailureDetails("ProviderNetwork") : null);
@@ -143,6 +160,10 @@ public class CoachService
             await fail.CommitAsync();
             if (diagnostic != null && current.Generation == generation) LogDiagnostic(diagnostic);
             return await MapAnalysis(current);
+        }
+        finally
+        {
+            FinishPhase("Done");
         }
     }
     public async Task<CoachAnalysisDto> Analysis(Guid sessionId)

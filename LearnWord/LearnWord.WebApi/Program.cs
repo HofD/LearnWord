@@ -65,6 +65,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseRequestTiming();
 app.UseHttpsRedirection();
 
 app.UseMiddleware<ApiExceptionMiddleware>();

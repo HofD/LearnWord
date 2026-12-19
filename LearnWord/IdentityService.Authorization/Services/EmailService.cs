@@ -20,7 +20,7 @@ namespace IdentityService.Authorization.Services
 
             var fromName = configuration["Smtp:FromName"] ?? "Learn Word Online";
             var fromEmail = configuration["Smtp:FromEmail"] ?? "register@learnword.online";
-            var host = configuration["Smtp:Host"] ?? "mail.learnword.online";
+            var host = configuration["Smtp:Host"] ?? "mail.hosting.reg.ru";
             var port = int.TryParse(configuration["Smtp:Port"], out var configuredPort) ? configuredPort : 465;
             var useSsl = !bool.TryParse(configuration["Smtp:UseSsl"], out var configuredUseSsl) || configuredUseSsl;
             var username = configuration["Smtp:Username"];
@@ -36,8 +36,6 @@ namespace IdentityService.Authorization.Services
 
             using (var client = new SmtpClient())
             {
-                // TODO: remove when have production SSL certificate
-                client.ServerCertificateValidationCallback = (sender, certificate, chain, sslPolicyErrors) => { return true; };
                 await client.ConnectAsync(host, port, useSsl ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTlsWhenAvailable);
 
                 if (!string.IsNullOrWhiteSpace(username))

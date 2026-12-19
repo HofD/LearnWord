@@ -1,0 +1,16 @@
+# Overlay for this specific release only. Leave database migration execution disabled.
+services:
+  migrations:
+    image: learnword/migrations:20261107044104
+  learnword.webapi:
+    image: learnword/learnword-webapi:health20261219
+  learnword.identity:
+    image: learnword/learnword-identity:health20261219
+  identityservice:
+    image: learnword/identityservice:health20261219
+    environment:
+      Smtp__Host: mail.hosting.reg.ru
+  gateway:
+    image: learnword/gateway:health20261219
+  webapp:
+    image: learnword/webapp:health20261219

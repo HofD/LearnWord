@@ -22,4 +22,7 @@
     <ProjectReference Include="..\..\LearnWord.WebApi\LearnWord.WebApi.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../RequestTiming.cs" Link="RequestTiming.cs" />
+  </ItemGroup>
 </Project>

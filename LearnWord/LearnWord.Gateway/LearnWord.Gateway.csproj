@@ -23,4 +23,7 @@
     </Content>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../RequestTiming.cs" Link="RequestTiming.cs" />
+  </ItemGroup>
 </Project>

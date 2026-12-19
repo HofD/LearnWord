@@ -84,6 +84,8 @@ POST /api/account/conformation/send
 Content-Type: application/json
 ```
 
+Registration and confirmation resend share a fixed window of six model-valid attempts per normalized email address per 15 minutes per IdentityService process. Excess requests receive HTTP 429 before user lookup, including for unknown addresses. Restarting the process resets these counters. The service does not use forwarded headers for this limit.
+
 Note: the route is currently spelled `conformation`, not `confirmation`.
 
 Request:
@@ -112,7 +114,8 @@ Current behavior:
 - `400` if `userId` or `code` is missing.
 - `404` if user is not found.
 - `200 OK` when confirmation succeeds.
-- `500` with Identity errors when confirmation fails.
+- `400` with Identity errors for invalid or expired tokens. Repeated links still require a valid token.
+- `500` for unexpected Identity failures, without internal details.
 
 #### Forgot Password
 
@@ -815,3 +818,7 @@ Epic 3A private advisory contracts are described in [AI Coach](ai-coach.md); sup
 
 
 Private read-only Coach diagnostics: GET `/api/learning/sessions/{sessionId}/coach-diagnostics`; new captured failures include nullable safe `analysis.failureStage`, `validationCode`, `validationPath`, `providerHttpStatus`, numeric JSON parser coordinates, and root `providerResponse`/`outputFormat` metadata (older snapshots leave null). See [contract/privacy](coach-diagnostics.md).
+
+## Operations and request timing
+
+Gateway handles internal GET /health before Ocelot. Its success indicates process liveness. Check downstream services separately. Gateway, Identity facade and WebApi emit Request timing with a route template, method, status, elapsed milliseconds and trace ID. Coach phase events separate context construction, diagnostic persistence, provider and validation work. SMTP uses mail.hosting.reg.ru on port 465 with normal certificate validation in production. See [production monitoring and rollback](../deploy/health/README.md) for edge limits, sampling and log queries.

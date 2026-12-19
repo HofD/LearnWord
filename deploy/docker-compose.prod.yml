@@ -69,6 +69,8 @@ services:
     image: ${LW_IMAGE_PREFIX:-learnword}/identityservice:${LW_IMAGE_TAG:?Set LW_IMAGE_TAG in .env}
     platform: ${LW_PLATFORM:-linux/amd64}
     hostname: identity
+    volumes:
+      - identity-keys:/home/app/.aspnet/DataProtection-Keys
     networks:
       default:
         aliases:
@@ -83,7 +85,7 @@ services:
       JwtSettings__Key: ${LW_JWT_KEY:?Set LW_JWT_KEY in .env}
       JwtSettings__ExpiryInMinutes: ${LW_JWT_EXPIRY_MINUTES:-5}
       JwtSettings__RefreshTokenTTL: ${LW_REFRESH_TOKEN_TTL:-7}
-      Smtp__Host: ${LW_SMTP_HOST:-mail.learnword.online}
+      Smtp__Host: ${LW_SMTP_HOST:-mail.hosting.reg.ru}
       Smtp__Port: ${LW_SMTP_PORT:-465}
       Smtp__UseSsl: ${LW_SMTP_USE_SSL:-true}
       Smtp__FromName: ${LW_SMTP_FROM_NAME:-Learn Word Online}
@@ -127,3 +129,8 @@ services:
       - "127.0.0.1:${LW_WEBAPP_PORT:-8080}:80"
     depends_on:
       - gateway
+
+volumes:
+  identity-keys:
+    name: learnword_identity-keys
+    external: true

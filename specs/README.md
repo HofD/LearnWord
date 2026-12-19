@@ -25,3 +25,19 @@ Agents should use the local Docker environment documented in `deploy/README.md` 
 
 
 - [Private Coach diagnostics](coach-diagnostics.md)
+
+## LearnWord server access
+
+From the configured Mac, connect over SSH on port 22 using the local Codex key.
+
+```bash
+ssh -o IdentitiesOnly=yes -i ~/.ssh/lw_codex root@72.56.124.85
+```
+
+To verify access without a password prompt, run the following command. The expected output is `root` followed by `2010927-cl93018.twc1.net`.
+
+```bash
+ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=8 -i ~/.ssh/lw_codex root@72.56.124.85 'id -un && hostname'
+```
+
+The host key must already be trusted locally. Keep the private key outside the repository.
