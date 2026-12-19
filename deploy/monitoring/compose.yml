@@ -46,7 +46,7 @@ services:
     image: prom/node-exporter@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
     mem_limit: 64m
     pid: host
-    command: [--path.rootfs=/host, --web.listen-address=127.0.0.1:9100]
+    command: [--path.rootfs=/host, --collector.textfile.directory=/host/var/lib/lw-backup-metrics, --web.listen-address=127.0.0.1:9100]
     volumes: ["/:/host:ro,rslave"]
   blackbox:
     <<: *common

@@ -1,0 +1,28 @@
+rule_files: [../rules/backup.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'lw_backup_last_run_success{job="node"}'
+        values: '1 0 0 1'
+      - series: 'lw_backup_last_success_timestamp_seconds{job="node"}'
+        values: '0+0x1600'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: LWBackupFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node}
+            exp_annotations:
+              summary: 'Ошибка последнего запуска резервного копирования LW'
+      - eval_time: 3m
+        alertname: LWBackupFailed
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: LWBackupMissingOrStale
+        exp_alerts: []
+      - eval_time: 26h6m
+        alertname: LWBackupMissingOrStale
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node}
+            exp_annotations:
+              summary: 'Нет подтверждённого бэкапа LW в S3 за последние 26 часов'

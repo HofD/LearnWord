@@ -1,0 +1,11 @@
+[Unit]
+Description=LearnWord database backup daily at 04:00 Moscow
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Europe/Moscow
+Persistent=true
+AccuracySec=30s
+Unit=lw-backup.service
+
+[Install]
+WantedBy=timers.target

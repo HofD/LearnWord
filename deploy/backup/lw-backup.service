@@ -1,0 +1,24 @@
+[Unit]
+Description=Encrypted PostgreSQL snapshot for LearnWord with S3 read-back
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+StartLimitIntervalSec=2h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/lw-backup
+ExecStart=/usr/bin/python3 -B /opt/lw-backup/backup.py
+ExecStopPost=/usr/bin/python3 -B /opt/lw-backup/metrics.py
+Restart=on-failure
+RestartSec=15min
+TimeoutStartSec=25min
+Nice=10
+UMask=0077
+ProtectHome=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+TemporaryFileSystem=/dev/shm:rw,nosuid,nodev,noexec,size=192M,mode=1777
+ReadWritePaths=/var/lib/lw-backup /var/lib/lw-backup-metrics
