@@ -1,0 +1,59 @@
+name: lw-monitoring
+x-common: &common
+  restart: unless-stopped
+  network_mode: host
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+services:
+  grafana:
+    <<: *common
+    image: grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    mem_limit: 640m
+    environment:
+      GOMEMLIMIT: 400MiB
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_ROOT_URL: http://127.0.0.1:13000/
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /opt/lw-dashboards/overview.json
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/opt/lw-dashboards:ro
+      - /etc/lw-monitoring/admin:/run/secrets/grafana_admin:ro
+  prometheus:
+    <<: *common
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    mem_limit: 512m
+    command:
+      - --web.listen-address=127.0.0.1:9090
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=14d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - prometheus:/prometheus
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules:/etc/prometheus/rules:ro
+      - ./targets:/etc/prometheus/targets:ro
+  node:
+    <<: *common
+    image: prom/node-exporter@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    mem_limit: 64m
+    pid: host
+    command: [--path.rootfs=/host, --web.listen-address=127.0.0.1:9100]
+    volumes: ["/:/host:ro,rslave"]
+  blackbox:
+    <<: *common
+    image: prom/blackbox-exporter@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
+    mem_limit: 64m
+    command: [--web.listen-address=127.0.0.1:9115, --config.file=/config.yml]
+    volumes: ["./blackbox.yml:/config.yml:ro"]
+volumes:
+  grafana:
+  prometheus:

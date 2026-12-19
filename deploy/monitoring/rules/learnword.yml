@@ -1,0 +1,108 @@
+groups:
+  - name: lw-health
+    interval: 30s
+    rules:
+      - alert: LWTargetDown
+        expr: up == 0
+        for: 3m
+        labels: {severity: critical}
+        annotations:
+          summary: 'Prometheus не получает метрики от {{ $labels.instance }}'
+
+      - alert: LWProbeFailed
+        expr: probe_success == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: 'Не проходит проверка {{ $labels.target }}'
+
+      - alert: LWTLSExpiry
+        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: 'До истечения сертификата {{ $labels.target }} меньше 14 дней'
+
+      - alert: LWLogSourceUnavailable
+        expr: lw_log_source_up == 0
+        for: 3m
+        labels: {severity: warning}
+        annotations:
+          summary: 'Не читается журнал {{ $labels.source }}'
+
+      - alert: LWRootDiskLow
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: 'Свободно меньше 15% корневого диска'
+
+      - alert: LWMemoryLow
+        expr: node_memory_MemAvailable_bytes < 512 * 1024 * 1024
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: 'Доступно меньше 512 МиБ оперативной памяти'
+
+      - alert: LWCPUHigh
+        expr: 1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.85
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: 'Загрузка CPU выше 85%'
+
+      - alert: LWReviewSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(lw_http_duration_seconds_bucket{group="review"}[15m]))) > 0.5
+          and sum(increase(lw_http_duration_seconds_count{group="review"}[15m])) >= 50
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: 'P95 успешных запросов Review выше 500 мс за 15 минут'
+
+      - alert: LWPrometheusRuleFailure
+        expr: increase(prometheus_rule_evaluation_failures_total[5m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: 'Ошибка вычисления правила Prometheus'
+
+      - alert: LWHTTP5xx
+        expr: sum(increase(lw_http_5xx_total[5m])) >= 3
+        labels: {severity: critical}
+        annotations:
+          summary: 'За пять минут зарегистрировано не менее трёх HTTP 5xx'
+
+      - alert: LWMissingTelemetry
+        expr: |
+          absent(node_memory_MemAvailable_bytes{job="node"})
+          or absent(lw_http_5xx_total{job="lw"})
+          or ((count(probe_success{job="blackbox"}) or vector(0)) < 6)
+        for: 3m
+        labels: {severity: warning}
+        annotations:
+          summary: 'Отсутствуют основные метрики LW или одна из шести проверок'
+
+      - alert: LWMailFailures
+        expr: increase(lw_smtp_failures_total[10m]) >= 3
+        labels: {severity: critical}
+        annotations:
+          summary: 'За десять минут зарегистрировано не менее трёх ошибок отправки письма'
+
+      - alert: LWLogCollectorStale
+        expr: time() - lw_log_poll_timestamp_seconds > 90
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: 'Сборщик доступен, но перестал обновлять счётчики логов'
+
+      - alert: LWLogTruncated
+        expr: increase(lw_log_truncations_total[5m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: 'Превышен лимит чтения логов {{ $labels.source }}'
+
+      - alert: LWCoachSlow
+        expr: increase(lw_http_duration_seconds_count{group="coach"}[15m]) - ignoring(le) increase(lw_http_duration_seconds_bucket{group="coach",le="15"}[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: 'Запрос Coach дольше 15 секунд'

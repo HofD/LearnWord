@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: LearnWord
+    folder: LearnWord
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /opt/lw-dashboards

@@ -17,6 +17,9 @@ services:
     image: ${LW_IMAGE_PREFIX:-learnword}/learnword-webapi:${LW_IMAGE_TAG:?Set LW_IMAGE_TAG in .env}
     platform: ${LW_PLATFORM:-linux/amd64}
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: 8080
@@ -46,6 +49,9 @@ services:
     image: ${LW_IMAGE_PREFIX:-learnword}/learnword-identity:${LW_IMAGE_TAG:?Set LW_IMAGE_TAG in .env}
     platform: ${LW_PLATFORM:-linux/amd64}
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: 8080
@@ -76,6 +82,9 @@ services:
         aliases:
           - identity
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: 8080
@@ -103,6 +112,9 @@ services:
     image: ${LW_IMAGE_PREFIX:-learnword}/gateway:${LW_IMAGE_TAG:?Set LW_IMAGE_TAG in .env}
     platform: ${LW_PLATFORM:-linux/amd64}
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: 8080
@@ -125,6 +137,9 @@ services:
     image: ${LW_IMAGE_PREFIX:-learnword}/webapp:${LW_IMAGE_TAG:?Set LW_IMAGE_TAG in .env}
     platform: ${LW_PLATFORM:-linux/amd64}
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     ports:
       - "127.0.0.1:${LW_WEBAPP_PORT:-8080}:80"
     depends_on:
