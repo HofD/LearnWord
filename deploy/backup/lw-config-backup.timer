@@ -1,0 +1,9 @@
+[Unit]
+Description=Detect changes to LW infrastructure, Grafana, Identity and Git revisions
+[Timer]
+OnCalendar=*-*-* *:07,22,37,52:00
+AccuracySec=30s
+Persistent=true
+Unit=lw-config-backup.service
+[Install]
+WantedBy=timers.target

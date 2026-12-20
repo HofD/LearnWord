@@ -34,13 +34,11 @@ For an independent Nginx rollback, restore /var/backups/lw-health/site to /etc/n
 
 Use the backend commit containing this release record and frontend commit
 `95cb4b8c2c05e5b41dc6de2eb5f1e358be99e571` in sibling LearnWord and LearnWordWebApp directories.
-The local release archive is in LearnWord/deploy/dist/health20261219, excluded from Git.
-It contains five linux/amd64 service images and the previous migration image. The SHA256 file identifies the original archive only.
-If it is unavailable, rebuild the application images from the two checkouts using
+Stage 3 retired the local image archive. Rebuild from Git using
 `LW_IMAGE_TAG=health20261219 docker compose -f deploy/docker-compose.build.yml build learnword.webapi learnword.identity identityservice gateway webapp`
 and transfer them with docker save/load. Rebuilds can differ as base images change.
 
-Keep the current /images/lw/.env, external key volume, database, Nginx virtual host and TLS files. The pre-upgrade env backup has an obsolete SMTP setting. Confirm database schema compatibility before reverting a later deployment. Keep a copy of the current Compose file before replacing it. Transfer images.tar.gz, images.sha256, deploy/docker-compose.prod.yml and deploy/health/release.yml to a private staging directory on the server. Run there as root with the original archive.
+Keep the current /images/lw/.env, external key volume, database, Nginx virtual host and TLS files. The pre-upgrade env backup has an obsolete SMTP setting. Confirm database schema compatibility before reverting a later deployment. Keep a copy of the current Compose file before replacing it. Generate images.tar.gz with docker save and gzip for the five rebuilt images and create a fresh images.sha256 for this transfer. Transfer images.tar.gz, images.sha256, deploy/docker-compose.prod.yml and deploy/health/release.yml to a private staging directory on the server. Run there as root with the rebuilt archive.
 
 ```bash
 set -euo pipefail

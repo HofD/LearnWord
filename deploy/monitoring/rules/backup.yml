@@ -2,14 +2,21 @@ groups:
   - name: lw-backup
     rules:
       - alert: LWBackupMissingOrStale
-        expr: absent(lw_backup_last_success_timestamp_seconds{job="node"}) or (time() - lw_backup_last_success_timestamp_seconds{job="node"} > 93600)
+        expr: absent(lw_backup_last_success_timestamp_seconds{job="node"}) or (time() - lw_backup_last_success_timestamp_seconds{job="node"} > 25200)
         for: 5m
         labels: {severity: critical}
         annotations:
-          summary: 'Нет подтверждённого бэкапа LW в S3 за последние 26 часов'
+          summary: 'Нет подтверждённого бэкапа LW в S3 за последние 7 часов'
       - alert: LWBackupFailed
         expr: lw_backup_last_run_success{job="node"} == 0
         for: 1m
         labels: {severity: critical}
         annotations:
           summary: 'Ошибка последнего запуска резервного копирования LW'
+
+      - alert: LWConfigBackupFailed
+        expr: (lw_config_backup_success{job="node"} == 0) or (time() - lw_config_backup_last_check_seconds{job="node"} > 3600) or absent(lw_config_backup_last_check_seconds{job="node"})
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: 'Не выполнена проверка резервирования конфигурации LW'

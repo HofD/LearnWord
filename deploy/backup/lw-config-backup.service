@@ -1,0 +1,20 @@
+[Unit]
+Description=Encrypted LearnWord configuration backup and scoped S3 retention
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/lw-backup
+ExecStart=/usr/bin/python3 -B /opt/lw-backup/config_backup.py
+ExecStopPost=/usr/bin/python3 -B /opt/lw-backup/config_metrics.py
+TimeoutStartSec=12min
+Nice=10
+UMask=0077
+ProtectHome=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+TemporaryFileSystem=/dev/shm:rw,nosuid,nodev,noexec,size=192M,mode=1777
+ReadWritePaths=/var/lib/lw-backup /var/lib/lw-backup-metrics

@@ -17,12 +17,28 @@ tests:
       - eval_time: 3m
         alertname: LWBackupFailed
         exp_alerts: []
-      - eval_time: 26h
+      - eval_time: 7h
         alertname: LWBackupMissingOrStale
         exp_alerts: []
-      - eval_time: 26h6m
+      - eval_time: 7h6m
         alertname: LWBackupMissingOrStale
         exp_alerts:
           - exp_labels: {severity: critical, job: node}
             exp_annotations:
-              summary: 'Нет подтверждённого бэкапа LW в S3 за последние 26 часов'
+              summary: 'Нет подтверждённого бэкапа LW в S3 за последние 7 часов'
+  - interval: 1m
+    input_series:
+      - series: 'lw_config_backup_success{job="node"}'
+        values: '0+0x6 1'
+      - series: 'lw_config_backup_last_check_seconds{job="node"}'
+        values: '0+60x7'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LWConfigBackupFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node}
+            exp_annotations:
+              summary: 'Не выполнена проверка резервирования конфигурации LW'
+      - eval_time: 7m
+        alertname: LWConfigBackupFailed
+        exp_alerts: []

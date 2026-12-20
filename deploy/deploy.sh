@@ -53,6 +53,21 @@ LW_IMAGE_PREFIX="${LW_IMAGE_PREFIX:-learnword}"
 LW_IMAGE_TAG="${LW_IMAGE_TAG:-$(date +%Y%m%d%H%M%S)}"
 LW_PLATFORM="${LW_PLATFORM:-linux/amd64}"
 
+# Record the revisions of the two Docker build contexts, not the workspace.
+release_sources() {
+  local backend frontend dirty web_root="${ROOT_DIR}/../LearnWordWebApp"
+  backend=$(git -C "$ROOT_DIR" rev-parse --verify HEAD) || return 1
+  frontend=$(git -C "$web_root" rev-parse --verify HEAD) || return 1
+  dirty=$(git -C "$ROOT_DIR" status --porcelain --untracked-files=all -- LearnWord deploy/docker-compose.build.yml deploy/docker-compose.prod.yml) || return 1
+  if [[ -n "$dirty" ]]; then echo "Commit backend build inputs before deploying." >&2; return 1; fi
+  dirty=$(git -C "$web_root" status --porcelain --untracked-files=all -- lw-app) || return 1
+  if [[ -n "$dirty" ]]; then echo "Commit frontend build inputs before deploying." >&2; return 1; fi
+  printf '{"backend":"%s","frontend":"%s","image_tag":"%s"}' "$backend" "$frontend" "$LW_IMAGE_TAG"
+}
+
+[[ "$LW_IMAGE_TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]] || { echo "Invalid image tag" >&2; exit 1; }
+RELEASE_JSON=$(release_sources)
+
 DIST_DIR="${SCRIPT_DIR}/dist"
 IMAGE_ARCHIVE="${DIST_DIR}/learnword-images-${LW_IMAGE_TAG}.tar"
 REMOTE="${LW_SERVER_USER}@${LW_SERVER}"
@@ -94,6 +109,11 @@ echo "Building LearnWord images with tag ${LW_IMAGE_TAG}"
     docker compose -f deploy/docker-compose.build.yml build
 )
 
+if [[ "$(release_sources)" != "$RELEASE_JSON" ]]; then
+  echo "Build inputs changed during deployment. Rebuild with committed sources." >&2
+  exit 1
+fi
+
 echo "Saving images to ${IMAGE_ARCHIVE}"
 docker save \
   "${LW_IMAGE_PREFIX}/migrations:${LW_IMAGE_TAG}" \
@@ -133,5 +153,10 @@ echo "Removing local image archive ${IMAGE_ARCHIVE}"
 rm -f "${IMAGE_ARCHIVE}"
 REMOTE_ARCHIVE_UPLOADED=0
 trap - ERR
+
+echo "Recording source revisions and requesting configuration backup"
+ssh -p "${LW_SERVER_PORT}" "${REMOTE}" "cd '${LW_SERVER_DIR}' && \
+  printf '%s' '$RELEASE_JSON' > release.json.tmp && mv release.json.tmp release.json && \
+  if [ -f /etc/systemd/system/lw-config-backup.service ]; then systemctl start lw-config-backup.service; fi"
 
 echo "Deployed LearnWord ${LW_IMAGE_TAG} to ${LW_SERVER_DIR}"

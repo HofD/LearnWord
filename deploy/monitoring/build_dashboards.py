@@ -149,10 +149,13 @@ b.row(p('Успешно · из 6 проверок',total(probes),levels=(-5,-6)
       p('Активные сигналы','count('+alerts+') or vector(0)',levels=(1,2)),
       p('CPU · за 5 мин',cpu,'percent',levels=(70,85)),
       p('Доступно памяти',mem,'bytes',levels=(-536870912,-1073741824)),stat=True)
-b.row(p('Копия S3 · возраст', 'time() - lw_backup_last_success_timestamp_seconds','s',levels=(86400,93600)),
+b.row(p('Копия S3 · возраст', 'time() - lw_backup_last_success_timestamp_seconds','s',levels=(21600,25200)),
       p('Копия S3 · размер', 'lw_backup_size_bytes','bytes'),
       p('Ошибка бэкапа · 1 = да', '1 - lw_backup_last_run_success',levels=(0.5,1),
         hint='0 — последний запуск успешен, 1 — произошла ошибка.'), stat=True)
+b.row(p('Настройки · давность проверки', 'time() - lw_config_backup_last_check_seconds','s',levels=(1800,3600)),
+      p('Ошибка конфигурации · 1 = да', '1 - lw_config_backup_success',levels=(0.5,1),
+        hint='Проверка изменений раз в 15 минут. В S3 отправляются только изменённые группы.'),stat=True)
 b.row(p('Проверки · 1 означает успех',probes,legend='{{target}}'),
       p('Отклик проверок','probe_duration_seconds{job="blackbox"}','s','{{target}}'))
 b.row(p('CPU · за 5 мин',cpu,'percent','Загрузка'),p('Доступно памяти',mem,'bytes','RAM'),
