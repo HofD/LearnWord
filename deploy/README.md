@@ -210,3 +210,11 @@ LW_AI_COACH_OPENROUTER_TIMEOUT_SECONDS=60
 `LW_AI_COACH_OPENROUTER_BASE_URL` defaults to the normal OpenRouter endpoint. Optional `LW_AI_COACH_OPENROUTER_API_KEY` overrides the Coach key; when empty, Compose explicitly reuses existing `LW_AI_OPENROUTER_API_KEY`. The application itself never reads card settings as a fallback for Coach. Keep existing card model/provider variables as they are. Missing Coach credentials cause a noncritical Failed analysis and do not disable card drafts.
 
 Set `LW_AI_COACH_ENABLED=false` to disable Coach only, or `LW_AI_COACH_PROVIDER=Fake` for deterministic offline behavior. Request/cache version coach-v6 separates the new release from historical v5 analyses; the prompt text and schema1 are unchanged. Existing completed analyses within a version remain cached; GET never regenerates them. After deployment, explicitly analyze a completed session and verify modelGLM/promptv6 in its diagnostics. No new database migration for configuration separation. See [release instructions](../docs/coach-glm-release.md) and [AI Coach spec](../specs/ai-coach.md).
+
+## Production image retention
+
+For the default learnword prefix, both deploy scripts run cleanup_images.py on the server after Compose, release recording and the configured backup hook succeed. Requires Python 3, curl and Docker Compose v2 or newer. Serialize deployments to the same host. Use a unique release tag for every build.
+
+The script checks the release tag, Compose image IDs, five running services, successful migration exit, HTTP 200 from the gateway health endpoint and the web root. It keeps the migration image required for Compose startup. It only removes obsolete tags from the six LW repositories and protects references used by other containers. Custom prefixes skip cleanup. A failed readiness check stops cleanup and reports an error after deployment. Inspect the live release before retrying.
+
+Run `python3 cleanup_images.py TAG` in the server Compose directory to preview. Append `--apply` to remove obsolete tags. For rollback rebuild the required release from Git following [disaster recovery](disaster-recovery/README.md).

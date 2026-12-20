@@ -140,11 +140,11 @@ fi
 echo "Loading images and restarting services"
 ssh -p "${LW_SERVER_PORT}" "${REMOTE}" "\
   cd '${LW_SERVER_DIR}' && \
-  test -f .env && \
+  test -f .env && chmod 600 .env && \
   docker load -i '$(basename "${IMAGE_ARCHIVE}")' && \
-  sed -i.bak 's|^LW_PLATFORM=.*|LW_PLATFORM=${LW_PLATFORM}|' .env && \
+  sed -i 's|^LW_PLATFORM=.*|LW_PLATFORM=${LW_PLATFORM}|' .env && \
   if ! grep -q '^LW_PLATFORM=' .env; then echo 'LW_PLATFORM=${LW_PLATFORM}' >> .env; fi && \
-  sed -i.bak 's|^LW_IMAGE_TAG=.*|LW_IMAGE_TAG=${LW_IMAGE_TAG}|' .env && \
+  sed -i 's|^LW_IMAGE_TAG=.*|LW_IMAGE_TAG=${LW_IMAGE_TAG}|' .env && \
   if ! grep -q '^LW_IMAGE_TAG=' .env; then echo 'LW_IMAGE_TAG=${LW_IMAGE_TAG}' >> .env; fi && \
   docker compose --env-file .env -f docker-compose.yml up -d --remove-orphans && \
   rm -f '$(basename "${IMAGE_ARCHIVE}")'"
@@ -158,5 +158,10 @@ echo "Recording source revisions and requesting configuration backup"
 ssh -p "${LW_SERVER_PORT}" "${REMOTE}" "cd '${LW_SERVER_DIR}' && \
   printf '%s' '$RELEASE_JSON' > release.json.tmp && mv release.json.tmp release.json && \
   if [ -f /etc/systemd/system/lw-config-backup.service ]; then systemctl start lw-config-backup.service; fi"
+
+if [[ "$LW_IMAGE_PREFIX" == learnword ]]; then
+  scp -P "$LW_SERVER_PORT" "$SCRIPT_DIR/cleanup_images.py" "$REMOTE:$LW_SERVER_DIR/cleanup_images.py"
+  ssh -p "$LW_SERVER_PORT" "$REMOTE" "cd '$LW_SERVER_DIR' && python3 cleanup_images.py '$LW_IMAGE_TAG' --apply"
+fi
 
 echo "Deployed LearnWord ${LW_IMAGE_TAG} to ${LW_SERVER_DIR}"

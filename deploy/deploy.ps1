@@ -152,7 +152,7 @@ try {
     }
 
     $RemoteArchiveName = "learnword-images-$ImageTag.tar"
-    $RemoteCommand = "cd '$ServerDir' && test -f .env && docker load -i '$RemoteArchiveName' && sed -i.bak 's|^LW_PLATFORM=.*|LW_PLATFORM=$Platform|' .env && if ! grep -q '^LW_PLATFORM=' .env; then echo 'LW_PLATFORM=$Platform' >> .env; fi && sed -i.bak 's|^LW_IMAGE_TAG=.*|LW_IMAGE_TAG=$ImageTag|' .env && if ! grep -q '^LW_IMAGE_TAG=' .env; then echo 'LW_IMAGE_TAG=$ImageTag' >> .env; fi && docker compose --env-file .env -f docker-compose.yml up -d --remove-orphans && rm -f '$RemoteArchiveName'"
+    $RemoteCommand = "cd '$ServerDir' && test -f .env && chmod 600 .env && docker load -i '$RemoteArchiveName' && sed -i 's|^LW_PLATFORM=.*|LW_PLATFORM=$Platform|' .env && if ! grep -q '^LW_PLATFORM=' .env; then echo 'LW_PLATFORM=$Platform' >> .env; fi && sed -i 's|^LW_IMAGE_TAG=.*|LW_IMAGE_TAG=$ImageTag|' .env && if ! grep -q '^LW_IMAGE_TAG=' .env; then echo 'LW_IMAGE_TAG=$ImageTag' >> .env; fi && docker compose --env-file .env -f docker-compose.yml up -d --remove-orphans && rm -f '$RemoteArchiveName'"
 
     Write-Host "Loading images and restarting services"
     Invoke-Native ssh -p $ServerPort $Remote $RemoteCommand
@@ -164,6 +164,11 @@ try {
     Write-Host "Recording source revisions and requesting configuration backup"
     $Record = "cd '$ServerDir' && printf '%s' '$ReleaseBase64' | base64 -d > release.json.tmp && mv release.json.tmp release.json && if [ -f /etc/systemd/system/lw-config-backup.service ]; then systemctl start lw-config-backup.service; fi"
     Invoke-Native ssh -p $ServerPort $Remote $Record
+
+    if ($ImagePrefix -ceq "learnword") {
+        Invoke-Native scp -P $ServerPort (Join-Path $ScriptDir "cleanup_images.py") "${Remote}:$ServerDir/cleanup_images.py"
+        Invoke-Native ssh -p $ServerPort $Remote "cd '$ServerDir' && python3 cleanup_images.py '$ImageTag' --apply"
+    }
 
     Write-Host "Deployed LearnWord $ImageTag to $ServerDir"
 }

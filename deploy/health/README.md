@@ -18,17 +18,9 @@ docker logs --since 24h learnword-identityservice-1 2>&1 | grep 'SMTP accepted' 
 
 Compare p95 only with sufficient requests. Minute percentiles cannot be averaged into a daily percentile. SMTP counts cover calls that completed successfully, not inbox delivery. HTTP 429 can originate at Nginx or Identity. The edge shares a 2/minute per-IP budget with five excess requests allowed immediately across POST register, conformation/send and password/forgot. Reassess if legitimate users share a NAT. The second limit covers register and resend per normalized email across IPs.
 
-## Rollback for the December release
+## Rollback
 
-Verify the prior images still exist and confirm there have been no intervening deployments. Keep the key volume mounted and retain the working SMTP host. Change LW_IMAGE_TAG in /images/lw/.env back to 20261107044104 and run the following. The migration image was pinned to the original release on this host. A subsequent full release replaces the Compose file.
-
-```sh
-cd /images/lw
-docker compose config --images
-docker compose up -d --no-deps --pull never learnword.webapi learnword.identity identityservice gateway webapp
-```
-
-For an independent Nginx rollback, restore /var/backups/lw-health/site to /etc/nginx/sites-available/learnword.online.conf, move /etc/nginx/conf.d/lw.conf out of conf.d, run nginx -t before systemctl reload nginx, then disable the sampler with systemctl disable --now lw-sample.timer. The original environment and Compose file are root-only backups in /var/backups/lw-health. Restoring the old environment verbatim also restores the expired SMTP endpoint.
+The old local image tags and temporary Nginx and environment snapshots have been retired. Use the [recovery procedure](../disaster-recovery/README.md) with a verified release manifest and compatible database schema. Rebuild from Git before attempting a rollback.
 
 ## Restore health20261219 on the existing host
 
@@ -38,7 +30,7 @@ Stage 3 retired the local image archive. Rebuild from Git using
 `LW_IMAGE_TAG=health20261219 docker compose -f deploy/docker-compose.build.yml build learnword.webapi learnword.identity identityservice gateway webapp`
 and transfer them with docker save/load. Rebuilds can differ as base images change.
 
-Keep the current /images/lw/.env, external key volume, database, Nginx virtual host and TLS files. The pre-upgrade env backup has an obsolete SMTP setting. Confirm database schema compatibility before reverting a later deployment. Keep a copy of the current Compose file before replacing it. Generate images.tar.gz with docker save and gzip for the five rebuilt images and create a fresh images.sha256 for this transfer. Transfer images.tar.gz, images.sha256, deploy/docker-compose.prod.yml and deploy/health/release.yml to a private staging directory on the server. Run there as root with the rebuilt archive.
+Keep the current /images/lw/.env, external key volume, database, Nginx virtual host and TLS files. Confirm database schema compatibility before reverting a later deployment. Keep a copy of the current Compose file before replacing it. Generate images.tar.gz with docker save and gzip for the five rebuilt images and create a fresh images.sha256 for this transfer. Transfer images.tar.gz, images.sha256, deploy/docker-compose.prod.yml and deploy/health/release.yml to a private staging directory on the server. Run there as root with the rebuilt archive.
 
 ```bash
 set -euo pipefail
